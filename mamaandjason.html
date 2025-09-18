@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>DreamTeamOS Chat</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #6a11cb, #2575fc);
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        #login-screen,
+        #chat-screen {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+            width: 350px;
+            text-align: center;
+        }
+
+        #login-screen h1 {
+            margin-bottom: 20px;
+            color: #2575fc;
+        }
+
+        #login-screen input {
+            width: 80%;
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+        }
+
+        #login-screen button {
+            padding: 10px 20px;
+            background: #2575fc;
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        #chat-screen {
+            width: 500px;
+            height: 600px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #chat-screen header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: white;
+            background: #2575fc;
+            padding: 10px;
+            border-radius: 10px;
+        }
+
+        #messages {
+            flex: 1;
+            background: #f0f2f5;
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 10px;
+            overflow-y: auto;
+        }
+
+        .message {
+            background: white;
+            margin: 8px 0;
+            padding: 10px;
+            border-radius: 10px;
+            text-align: left;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+            word-wrap: break-word;
+        }
+
+        .message strong {
+            color: #2575fc;
+        }
+
+        #input-area {
+            display: flex;
+            gap: 5px;
+        }
+
+        #input-area input[type="text"] {
+            flex: 1;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+        }
+
+        #input-area input[type="file"] {
+            flex: 1;
+        }
+
+        #input-area button {
+            padding: 10px 20px;
+            border: none;
+            background: #6a11cb;
+            color: white;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Login Screen -->
+    <div id="login-screen">
+        <h1>DreamTeamOS Chat</h1>
+        <input type="text" id="username" placeholder="Username">
+        <input type="password" id="password" placeholder="Password">
+        <button onclick="login()">Login</button>
+        <p id="login-error"></p>
+    </div>
+
+    <!-- Chat Screen -->
+    <div id="chat-screen" class="hidden">
+        <header>
+            <h2>DreamTeamOS Group Chat</h2>
+            <button onclick="logout()">Logout</button>
+        </header>
+
+        <div id="messages"></div>
+
+        <div id="input-area">
+            <input type="text" id="messageInput" placeholder="Type your message...">
+            <input type="file" id="fileInput" accept="image/*,video/*">
+            <button onclick="sendMessage()">Send</button>
+        </div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+
+    <script>
+        // 🔹 Replace this with your Firebase project config
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCLhhv5NuU7zlUZCygPIq7l-yBTIMjVGJw",
+            authDomain: "dreamteamos.firebaseapp.com",
+            projectId: "dreamteamos",
+            storageBucket: "dreamteamos.firebasestorage.app",
+            messagingSenderId: "994305693897",
+            appId: "1:994305693897:web:d0dc1f304ac45140b55518"
+        };
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        "site": "dreamteamos-1221",
+        const users = { "mama": "1221", "jason": "1221" };
+        let currentUser = null;
+
+        function login() {
+            const username = document.getElementById("username").value.trim();
+            const password = document.getElementById("password").value.trim();
+            const error = document.getElementById("login-error");
+
+            if (users[username] && users[username] === password) {
+                currentUser = username;
+                document.getElementById("login-screen").classList.add("hidden");
+                document.getElementById("chat-screen").classList.remove("hidden");
+                listenForMessages();
+            } else {
+                error.textContent = "Invalid username or password!";
+                error.style.color = "red";
+            }
+        }
+
+        function logout() {
+            currentUser = null;
+            document.getElementById("chat-screen").classList.add("hidden");
+            document.getElementById("login-screen").classList.remove("hidden");
+        }
+
+        function sendMessage() {
+            const input = document.getElementById("messageInput");
+            const fileInput = document.getElementById("fileInput");
+
+            if (!input.value && !fileInput.files[0]) return;
+
+            const message = {
+                user: currentUser,
+                text: input.value || "",
+                file: null,
+                type: null,
+                timestamp: Date.now()
+            };
+
+            if (fileInput.files[0]) {
+                const file = fileInput.files[0];
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    message.file = e.target.result;
+                    message.type = file.type.startsWith("image") ? "image" : "video";
+                    db.ref("dreamteam_messages").push(message);
+                };
+                reader.readAsDataURL(file);
+            } else {
+                db.ref("dreamteam_messages").push(message);
+            }
+
+            input.value = "";
+            fileInput.value = "";
+        }
+
+        function displayMessage(message) {
+            const messages = document.getElementById("messages");
+            const messageDiv = document.createElement("div");
+            messageDiv.classList.add("message");
+            messageDiv.innerHTML = `<strong>${message.user}:</strong> ${message.text}`;
+
+            if (message.file) {
+                if (message.type === "image") {
+                    messageDiv.innerHTML += `<br><img src="${message.file}" style="max-width:100%; border-radius:8px; margin-top:5px;">`;
+                } else if (message.type === "video") {
+                    messageDiv.innerHTML += `<br><video controls style="max-width:100%; border-radius:8px; margin-top:5px;">
+                                     <source src="${message.file}" type="video/mp4">
+                                   </video>`;
+                }
+            }
+
+            messages.appendChild(messageDiv);
+            messages.scrollTop = messages.scrollHeight;
+        }
+
+        function listenForMessages() {
+            const messages = document.getElementById("messages");
+            messages.innerHTML = "";
+            db.ref("dreamteam_messages").on("child_added", snapshot => {
+                const msg = snapshot.val();
+                displayMessage(msg);
+            });
+        }
+    </script>
+</body>
+
+</html>
